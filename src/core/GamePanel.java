@@ -1,18 +1,42 @@
 package core;
 
-import javax.swing.JPanel;
+import javax.swing.*;
 import java.awt.*;
+import java.awt.event.*;
+
 import map.GameMap;
+import map.BuildSpot;
 
 public class GamePanel extends JPanel {
 
     private final GameMap gameMap;
+
+    private BuildSpot selectedSpot;
 
     public GamePanel() {
 
         setPreferredSize(new Dimension(900, 600));
 
         gameMap = new GameMap();
+
+        selectedSpot = null;
+
+        addMouseListener(new MouseAdapter() {
+
+            @Override
+            public void mousePressed(MouseEvent e) {
+
+                if (SwingUtilities.isLeftMouseButton(e)) {
+
+                    selectedSpot = gameMap.findBuildSpot(
+                        e.getX(),
+                        e.getY()
+                    );
+
+                    repaint();
+                }
+            }
+        });
     }
 
     @Override
@@ -28,6 +52,8 @@ public class GamePanel extends JPanel {
         );
 
         gameMap.draw(g2);
+
+        gameMap.drawBuildSpots(g2, selectedSpot);
 
         g2.dispose();
     }
