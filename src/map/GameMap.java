@@ -22,6 +22,18 @@ public class GameMap {
         new Point(900, 350)
     };
 
+    private final BuildSpot[] buildSpots = {
+
+    new BuildSpot(390, 110),
+    new BuildSpot(340, 165),
+    new BuildSpot(330, 325),
+    new BuildSpot(145, 350),
+    new BuildSpot(350, 520),
+    new BuildSpot(500, 335),
+    new BuildSpot(620, 525),
+    new BuildSpot(790, 435)
+};
+
     public Point[] getWaypoints() {
 
         Point[] copy = new Point[waypoints.length];
@@ -77,4 +89,24 @@ public class GameMap {
 
         g2.draw(path);
     }
+    
+    public void drawBuildSpots(
+        Graphics2D g2, BuildSpot selectedSpot) {
+
+    for (BuildSpot spot : buildSpots) {
+
+        spot.draw(g2, spot == selectedSpot);
+    }
+        
+        public BuildSpot findBuildSpot(int mouseX, int mouseY) {
+
+    for (BuildSpot spot : buildSpots) {
+
+        if (spot.contains(mouseX, mouseY)) {
+            return spot;
+        }
+    }
+
+    return null;
+}
 }
