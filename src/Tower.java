@@ -66,7 +66,6 @@ public abstract class Tower {
         return false;
     }
 
-    // Getters
     public int getX() {
         return x;
     }
@@ -103,4 +102,3 @@ public abstract class Tower {
         }
     }
 }
-
