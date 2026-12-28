@@ -1,11 +1,16 @@
 import java.awt.*;
+import enemy.Enemy;
+import enemy.DamageType;
 
 public class MagicOrb extends Projectile {
 
     public MagicOrb(double x, double y, Enemy target, int damage) {
 
-        super(x, y, target, damage, 4);
+        super(x, y, target, damage, 240);
     }
+
+    @Override
+    protected void onHit() { target.takeDamage(damage, DamageType.MAGIC); }
 
     @Override
     public void draw(Graphics2D g2) {
@@ -25,10 +30,5 @@ public class MagicOrb extends Projectile {
         g2.setColor(Color.WHITE);
 
         g2.fillOval((int) x - 3, (int) y - 3, 6, 6);
-    }
-
-    @Override
-    public Projectile createProjectile(Enemy target) {
-        return new MagicOrb(x, y, target, damage);
     }
 }
