@@ -16,13 +16,13 @@ public class GameManager {
 
     // Default constructor
     public GameManager() {
-        this(new EmptyGameSystems());
+        this(new TeamGameSystems());
     }
 
     // Dependency Injection
     public GameManager(GameSystems systems) {
 
-        this.systems = systems;
+        this.systems = java.util.Objects.requireNonNull(systems);
 
         player = new Player();
         gameMap = new GameMap();
@@ -30,10 +30,6 @@ public class GameManager {
 
         systems.reset(gameMap.getWaypoints());
     }
-
-    // =============================
-    // GETTERS
-    // =============================
 
     public Player getPlayer() {
         return player;
@@ -143,6 +139,18 @@ public class GameManager {
     // =============================
     // WAVE SYSTEM
     // =============================
+
+    public tower.Tower getTower(BuildSpot spot) { return systems.getTower(spot); }
+
+    public boolean upgradeTower(BuildSpot spot) {
+        return state == GameState.PLAYING && systems.upgrade(spot, player);
+    }
+
+    public boolean sellTower(BuildSpot spot) {
+        return state == GameState.PLAYING && systems.sell(spot, player);
+    }
+
+    public boolean isWaveRunning() { return systems.isWaveRunning(); }
 
     public boolean startNextWave() {
 
