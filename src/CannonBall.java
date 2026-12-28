@@ -1,4 +1,6 @@
 import java.awt.*;
+import enemy.Enemy;
+import enemy.DamageType;
 import java.util.List;
 
 public class CannonBall extends Projectile {
@@ -11,7 +13,7 @@ public class CannonBall extends Projectile {
                       Enemy target, int damage,
                       List<Enemy> enemies) {
 
-        super(x, y, target, damage, 5);
+        super(x, y, target, damage, 300);
 
         this.enemies = enemies;
         this.explosionRadius = 55;
@@ -39,7 +41,7 @@ public class CannonBall extends Projectile {
 
             if (distance <= explosionRadius) {
 
-                enemy.takeDamage(damage);
+                enemy.takeDamage(damage, DamageType.EXPLOSIVE);
             }
         }
     }
