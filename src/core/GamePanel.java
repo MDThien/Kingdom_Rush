@@ -8,6 +8,7 @@ import map.BuildSpot;
 import ui.HUD;
 import ui.MainMenu;
 import ui.PauseMenu;
+import tower.Tower;
 
 public class GamePanel extends JPanel {
 
@@ -20,6 +21,8 @@ public class GamePanel extends JPanel {
 
     private final Timer timer;
     private long lastTime;
+    private String status = "Build towers, then start wave 1.";
+    private final Rectangle waveButton = new Rectangle(670, 74, 215, 35);
 
     // Menu system
     private final CardLayout menuLayout;
@@ -121,6 +124,7 @@ public class GamePanel extends JPanel {
     private void changeState(Runnable action) {
 
         action.run();
+        status = "Build or upgrade towers, then start the next wave.";
 
         lastTime = System.nanoTime();
 
@@ -211,6 +215,10 @@ public class GamePanel extends JPanel {
                 }
 
                 if (SwingUtilities.isLeftMouseButton(e)) {
+                    if (waveButton.contains(e.getPoint())) {
+                        startWave();
+                        return;
+                    }
 
                     selectedSpot = gameManager
                             .getGameMap()
@@ -291,19 +299,7 @@ public class GamePanel extends JPanel {
     @Override
     public void actionPerformed(ActionEvent e) {
 
-        boolean started =
-            gameManager.startNextWave();
-
-        if (started) {
-
-            System.out.println("Wave started!");
-
-        } else {
-
-            System.out.println("Cannot start wave.");
-        }
-
-        repaint();
+        startWave();
     }
     });
 
@@ -346,6 +342,17 @@ public class GamePanel extends JPanel {
         gameManager.getGameMap()
                    .drawBuildSpots(g2, selectedSpot);
 
+        if (selectedSpot != null && gameManager.getState() == GameState.PLAYING) {
+            Tower tower = gameManager.getTower(selectedSpot);
+            if (tower != null) {
+                int r = (int)tower.getRange();
+                g2.setColor(new Color(255,255,255,45));
+                g2.fillOval(tower.getX()-r,tower.getY()-r,2*r,2*r);
+                g2.setColor(Color.WHITE);
+                g2.setStroke(new BasicStroke(1));
+                g2.drawOval(tower.getX()-r,tower.getY()-r,2*r,2*r);
+            }
+        }
         gameManager.drawSystems(g2);
 
         // 5. HUD
@@ -360,6 +367,8 @@ public class GamePanel extends JPanel {
                 gameManager.getTotalWaves()
             );
         }
+
+        if (gameManager.getState() == GameState.PLAYING) drawWaveControls(g2);
 
         // 6. State overlays
         GameState state = gameManager.getState();
@@ -448,64 +457,69 @@ public class GamePanel extends JPanel {
 // =============================
 
 private void showTowerMenu(int mouseX, int mouseY) {
-
-    closeTowerMenu();
-
-    towerMenu = new JPopupMenu();
-
-    BuildSpot spot = selectedSpot;
-
-    for (TowerType type : TowerType.values()) {
-
-        JMenuItem item = new JMenuItem(
-            type.name() + " Tower - "
-            + type.getCost() + "G"
-        );
-
-        item.setEnabled(
-            gameManager.getPlayer()
-                       .canAfford(type.getCost())
-        );
-
-        item.addActionListener(e -> {
-
-            boolean success =
-                gameManager.buildTower(type, spot);
-
-            if (success) {
-
-                System.out.println(
-                    "Tower built successfully!"
-                );
-
-            } else {
-
-                System.out.println(
-                    "Unable to build tower."
-                );
+        closeTowerMenu();
+        BuildSpot spot = selectedSpot;
+        if (spot == null) return;
+        towerMenu = new JPopupMenu();
+        Tower tower = gameManager.getTower(spot);
+        if (tower == null) {
+            for (TowerType type : TowerType.values()) {
+                JMenuItem item = new JMenuItem(type.name() + " Tower - " + type.getCost() + "G");
+                item.setEnabled(gameManager.getPlayer().canAfford(type.getCost()));
+                item.addActionListener(e -> finishAction(gameManager.buildTower(type, spot), "Tower built."));
+                towerMenu.add(item);
             }
-
-            selectedSpot = null;
-
-            repaint();
-        });
-
-        towerMenu.add(item);
+        } else {
+            JMenuItem info = new JMenuItem("Level " + tower.getLevel() + " | Damage " + tower.getDamage());
+            info.setEnabled(false);
+            towerMenu.add(info);
+            JMenuItem upgrade = new JMenuItem(tower.canUpgrade() ? "Upgrade - " + tower.getUpgradeCost() + "G" : "Max level");
+            upgrade.setEnabled(tower.canUpgrade() && gameManager.getPlayer().canAfford(tower.getUpgradeCost()));
+            upgrade.addActionListener(e -> finishAction(gameManager.upgradeTower(spot), "Tower upgraded."));
+            towerMenu.add(upgrade);
+            JMenuItem sell = new JMenuItem("Sell +" + tower.getSellValue() + "G");
+            sell.addActionListener(e -> finishAction(gameManager.sellTower(spot), "Tower sold."));
+            towerMenu.add(sell);
+        }
+        towerMenu.show(this, mouseX, mouseY);
     }
 
-    towerMenu.show(this, mouseX, mouseY);
-}
-
-// CLOSE TOWER MENU
-
-private void closeTowerMenu() {
-
-    if (towerMenu != null) {
-
-        towerMenu.setVisible(false);
-
-        towerMenu = null;
+    private void finishAction(boolean ok, String message) {
+        status = ok ? message : "Action unavailable.";
+        closeTowerMenu();
+        selectedSpot = null;
+        repaint();
     }
-}
 
+    private void startWave() {
+        if (gameManager.getState() != GameState.PLAYING) return;
+        closeTowerMenu();
+        selectedSpot = null;
+        status = gameManager.startNextWave() ? "Wave started." : "Wave already running or complete.";
+        repaint();
+    }
+
+    private void drawWaveControls(Graphics2D g) {
+        Graphics2D copy = (Graphics2D)g.create();
+        try {
+            boolean running = gameManager.isWaveRunning();
+            copy.setColor(running ? new Color(90,90,80) : new Color(45,80,43));
+            copy.fillRoundRect(waveButton.x,waveButton.y,waveButton.width,waveButton.height,10,10);
+            copy.setColor(Color.WHITE);
+            copy.setFont(new Font("SansSerif",Font.BOLD,14));
+            copy.drawString(running ? "WAVE IN PROGRESS" : "START NEXT WAVE (W)",waveButton.x+15,waveButton.y+22);
+            copy.setColor(new Color(30,35,30,210));
+            copy.fillRoundRect(12, 565, 875, 27, 8, 8);
+            copy.setColor(Color.WHITE);
+            copy.setFont(new Font("SansSerif",Font.PLAIN,13));
+            copy.drawString(status + (running ? "" : "   Ready for next wave."), 24, 583);
+        } finally { copy.dispose(); }
+    }
+
+    private void closeTowerMenu() {
+        if (towerMenu != null) {
+            towerMenu.setVisible(false);
+            towerMenu = null;
+        }
+    }
 }
