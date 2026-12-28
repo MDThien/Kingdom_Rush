@@ -20,9 +20,10 @@ public class MainMenu extends MenuPanel {
                 this,
                 "Click a BuildSpot to select a tower.\n"
                 + "Press P to pause or resume.\n"
-                + "Press R to restart.\n\n"
-                + "Tower and Wave systems are "
-                + "not integrated yet.",
+                + "Press R to restart.\n"
+                + "Press W or Start Wave to start the next wave.\n"
+                + "Click to build towers.\n"
+                + "Complete all seven waves to win.",
                 "Instructions",
                 JOptionPane.INFORMATION_MESSAGE
             );
