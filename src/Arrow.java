@@ -1,10 +1,12 @@
 import java.awt.*;
+import enemy.Enemy;
+import enemy.DamageType;
 
 public class Arrow extends Projectile {
 
     public Arrow(double x, double y, Enemy target, int damage) {
         
-        super(x, y, target, damage, 8);
+        super(x, y, target, damage, 480);
     }
 
     @Override
