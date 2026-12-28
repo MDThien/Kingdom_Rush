@@ -29,4 +29,9 @@ public interface GameSystems {
     boolean allWavesCleared();
 
     void reset(Point[] waypoints);
+
+    default tower.Tower getTower(BuildSpot spot) { return null; }
+    default boolean upgrade(BuildSpot spot, Player player) { return false; }
+    default boolean sell(BuildSpot spot, Player player) { return false; }
+    default boolean isWaveRunning() { return false; }
 }
