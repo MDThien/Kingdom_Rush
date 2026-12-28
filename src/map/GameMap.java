@@ -97,8 +97,8 @@ public class GameMap {
 
         spot.draw(g2, spot == selectedSpot);
     }
-        
-        public BuildSpot findBuildSpot(int mouseX, int mouseY) {
+}    
+    public BuildSpot findBuildSpot(int mouseX, int mouseY) {
 
     for (BuildSpot spot : buildSpots) {
 
