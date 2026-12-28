@@ -1,294 +1,127 @@
-
-
-package enemy;
-
 import interfaces.Drawable;
-import interfaces.Updatable;
-
-import java.awt.Color;
-import java.awt.Graphics2D;
+import image.ImageLoader;
 import java.awt.image.BufferedImage;
+import interfaces.Updatable;
+import java.awt.*;
 import java.awt.geom.Point2D;
-import java.io.File;
-import java.io.IOException;
-import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
-
-import javax.imageio.ImageIO;
+import java.util.Objects;
 
 public abstract class Enemy implements Drawable, Updatable {
-
     private int hp;
     private final int maxHp;
-
-    private float speed;
-    private float x;
-    private float y;
-
-    private boolean blocked;
+    private final double speed; // pixels per second
+    private final double armor;
+    private final int goldReward;
+    private final int lifeCost;
+    private double x, y;
     private boolean reachedEnd;
+    private final List<Point2D.Float> path;
+    private int nextPointIndex = 1;
+    private final Color color;
+    private final BufferedImage enemyImage;
+    private final int spriteHeight;
 
-    private List<Point2D.Float> path;
-    private int nextPointIndex;
-
-    private BufferedImage sprite;
-
-    private static final int SPRITE_WIDTH = 48;
-    private static final int SPRITE_HEIGHT = 48;
-
-    private static final Map<String, BufferedImage> SPRITE_CACHE =
-            new HashMap<>();
-
-    public Enemy(int hp, float speed,
-                 List<Point2D.Float> path,
-                 String spriteName) {
-
-        if (hp <= 0 || speed <= 0) {
-            throw new IllegalArgumentException(
-                    "Invalid enemy stats");
+    protected Enemy(int hp, double speed, double armor, int goldReward,
+                    int lifeCost, List<Point2D.Float> path, Color color,
+                    String imagePath, int spriteHeight) {
+        if (hp <= 0 || !Double.isFinite(speed) || speed <= 0 || armor < 0
+                || armor >= 1 || goldReward < 0 || lifeCost <= 0) {
+            throw new IllegalArgumentException("Invalid enemy stats");
         }
-
-        if (path == null || path.isEmpty()) {
-            throw new IllegalArgumentException(
-                    "Path cannot be empty");
+        if (path == null || path.size() < 2) {
+            throw new IllegalArgumentException("Path needs at least two points");
         }
-
-        this.hp = hp;
-        this.maxHp = hp;
+        this.hp = this.maxHp = hp;
         this.speed = speed;
-
-        this.path = new ArrayList<>();
-
-        for (Point2D.Float point : path) {
-            this.path.add(
-                    new Point2D.Float(point.x, point.y));
-        }
-
-        this.x = this.path.get(0).x;
-        this.y = this.path.get(0).y;
-
-        this.nextPointIndex = 1;
-        this.blocked = false;
-        this.reachedEnd = this.path.size() == 1;
-
-        this.sprite = loadSprite(spriteName);
-    }
-
-    // Load PNG image and reuse cached images
-    private BufferedImage loadSprite(String fileName) {
-
-        if (SPRITE_CACHE.containsKey(fileName)) {
-            return SPRITE_CACHE.get(fileName);
-        }
-
-        File file = new File("assets/enemies", fileName);
-
-        try {
-
-            BufferedImage image = ImageIO.read(file);
-
-            if (image == null) {
-                System.err.println(
-                        "Cannot read enemy image: " + fileName);
-                return null;
-            }
-
-            SPRITE_CACHE.put(fileName, image);
-
-            return image;
-
-        } catch (IOException e) {
-
-            System.err.println(
-                    "Cannot load enemy image: " + fileName);
-
-            return null;
-        }
+        this.armor = armor;
+        this.goldReward = goldReward;
+        this.lifeCost = lifeCost;
+        this.path = path.stream().map(q -> new Point2D.Float(q.x, q.y)).toList();
+        this.color = Objects.requireNonNull(color);
+        if (spriteHeight <= 0) throw new IllegalArgumentException("Invalid sprite height");
+        this.spriteHeight = spriteHeight;
+        this.enemyImage = ImageLoader.loadImage(imagePath);
+        x = this.path.get(0).x;
+        y = this.path.get(0).y;
     }
 
     @Override
-    public void update() {
-        update(1.0f / 60.0f);
-    }
+    public void update(double deltaTime) { move(deltaTime); }
 
-    // Update using actual elapsed time
-    public void update(float deltaTime) {
-
-        if (deltaTime <= 0 || blocked ||
-                hp <= 0 || reachedEnd) {
-            return;
-        }
-
-        moveBy(speed * deltaTime);
-    }
-
-    // Move enemy along the path
-    public void move() {
-        moveBy(speed / 60.0f);
-    }
-
-    private void moveBy(float distance) {
-
-        if (blocked || hp <= 0 || reachedEnd) {
-            return;
-        }
-
-        float remaining = distance;
-
-        while (remaining > 0 && !reachedEnd) {
-
+    // Consume the remaining movement budget across consecutive waypoints.
+    public void move(double deltaTime) {
+        if (!isAlive() || !Double.isFinite(deltaTime) || deltaTime <= 0) return;
+        double remaining = speed * deltaTime;
+        while (nextPointIndex < path.size()) {
             Point2D.Float target = path.get(nextPointIndex);
-
-            float dx = target.x - x;
-            float dy = target.y - y;
-
-            float distanceToTarget =
-                    (float) Math.sqrt(dx * dx + dy * dy);
-
-            if (distanceToTarget <= remaining ||
-                    distanceToTarget < 0.001f) {
-
+            double dx = target.x - x, dy = target.y - y;
+            double distance = Math.hypot(dx, dy);
+            if (distance <= remaining) {
                 x = target.x;
                 y = target.y;
-
-                remaining -= distanceToTarget;
-
+                remaining -= distance;
                 nextPointIndex++;
-
-                if (nextPointIndex >= path.size()) {
-                    reachedEnd = true;
-                }
-
             } else {
-
-                x += (dx / distanceToTarget) * remaining;
-                y += (dy / distanceToTarget) * remaining;
-
-                remaining = 0;
+                x += dx / distance * remaining;
+                y += dy / distance * remaining;
+                break;
             }
         }
+        reachedEnd = nextPointIndex == path.size();
     }
 
-    // Receive damage from towers
-    public void takeDamage(int damage) {
+    public void takeDamage(int damage) { takeDamage(damage, DamageType.PHYSICAL); }
 
-        if (damage <= 0 || hp <= 0) {
-            return;
-        }
-
-        hp -= damage;
-
-        if (hp < 0) {
-            hp = 0;
-        }
+    public void takeDamage(int damage, DamageType type) {
+        if (damage <= 0 || !isAlive()) return;
+        double reduction = Objects.requireNonNull(type) == DamageType.MAGIC ? 0 : armor;
+        int effective = Math.max(1, (int) Math.round(damage * (1 - reduction)));
+        hp = Math.max(0, hp - effective);
     }
 
-    // Draw PNG sprite and health bar
     @Override
     public void draw(Graphics2D g) {
-
-        if (hp <= 0) {
-            return;
-        }
-
+        if (!isAlive()) return;
         Graphics2D g2 = (Graphics2D) g.create();
-
         try {
+            int height = spriteHeight;
+            int width = enemyImage == null ? height : Math.max(1,
+                (int) Math.round((double) enemyImage.getWidth() / enemyImage.getHeight() * height));
+            int dx = (int) Math.round(x - width / 2.0);
+            int dy = (int) Math.round(y - height / 2.0);
 
-            int drawX = Math.round(x - SPRITE_WIDTH / 2f);
-            int drawY = Math.round(y - SPRITE_HEIGHT / 2f);
+            g2.setColor(new Color(0, 0, 0, 65));
+            g2.fillOval(dx, dy + height - 8, width, 12);
 
-            // Draw PNG image
-            if (sprite != null) {
-
-                g2.drawImage(
-                        sprite,
-                        drawX,
-                        drawY,
-                        SPRITE_WIDTH,
-                        SPRITE_HEIGHT,
-                        null
-                );
-
+            if (enemyImage != null) {
+                g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
+                    RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+                g2.drawImage(enemyImage, dx, dy, width, height, null);
             } else {
-
-                // Fallback if PNG is missing
-                g2.setColor(Color.GRAY);
-
-                g2.fillOval(
-                        drawX,
-                        drawY,
-                        SPRITE_WIDTH,
-                        SPRITE_HEIGHT
-                );
+                g2.setColor(color);
+                g2.fillOval(dx, dy, width, height);
+                g2.setColor(Color.BLACK);
+                g2.drawOval(dx, dy, width, height);
             }
 
-            // Draw health bar
-            int barWidth = 40;
-            int barHeight = 5;
-
+            int barX = (int) Math.round(x - 15);
+            int barY = dy - 8;
             g2.setColor(Color.DARK_GRAY);
-
-            g2.fillRect(
-                    drawX + 4,
-                    drawY - 8,
-                    barWidth,
-                    barHeight
-            );
-
+            g2.fillRect(barX, barY, 30, 4);
             g2.setColor(Color.GREEN);
-
-            int healthWidth =
-                    (int) ((float) hp / maxHp * barWidth);
-
-            g2.fillRect(
-                    drawX + 4,
-                    drawY - 8,
-                    healthWidth,
-                    barHeight
-            );
-
-        } finally {
-            g2.dispose();
-        }
+            g2.fillRect(barX, barY, (int) Math.round(30.0 * hp / maxHp), 4);
+        } finally { g2.dispose(); }
     }
 
-    public int getHp() {
-        return hp;
-    }
-
-    public int getMaxHp() {
-        return maxHp;
-    }
-
-    public float getX() {
-        return x;
-    }
-
-    public float getY() {
-        return y;
-    }
-
-    public float getSpeed() {
-        return speed;
-    }
-
-    public boolean isAlive() {
-        return hp > 0;
-    }
-
-    public boolean isBlocked() {
-        return blocked;
-    }
-
-    public void setBlocked(boolean blocked) {
-        this.blocked = blocked;
-    }
-
-    public boolean hasReachedEnd() {
-        return reachedEnd;
-    }
+    public int getHp() { return hp; }
+    public int getMaxHp() { return maxHp; }
+    public double getX() { return x; }
+    public double getY() { return y; }
+    public double getSpeed() { return speed; }
+    public double getArmor() { return armor; }
+    public int getGoldReward() { return goldReward; }
+    public int getLifeCost() { return lifeCost; }
+    public boolean isAlive() { return hp > 0 && !reachedEnd; }
+    public boolean hasReachedEnd() { return reachedEnd; }
 }
-
