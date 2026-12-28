@@ -1,7 +1,3 @@
-
-
-package enemy;
-
 import java.awt.geom.Point2D;
 import java.util.List;
 import java.util.Locale;
@@ -9,12 +5,12 @@ import java.util.Locale;
 public class EnemyFactory {
 
     public static Enemy createEnemy(
-            String type,
-            List<Point2D.Float> path) {
+            String type, List<Point2D.Float> path) {
 
         if (type == null) {
             throw new IllegalArgumentException(
-                    "Enemy type cannot be null");
+                "Enemy type cannot be null"
+            );
         }
 
         switch (type.trim().toUpperCase(Locale.ROOT)) {
@@ -30,7 +26,8 @@ public class EnemyFactory {
 
             default:
                 throw new IllegalArgumentException(
-                        "Unknown enemy type: " + type);
+                    "Unknown enemy type: " + type
+                );
         }
     }
 }
